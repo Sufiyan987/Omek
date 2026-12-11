@@ -227,8 +227,7 @@
     .link-button { padding: 0; border: 0; color: var(--olive-dark); background: transparent; cursor: pointer; font-size: inherit; font-weight: 700; }
     .divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: #99998f; font-size: 10px; }
     .divider::before, .divider::after { height: 1px; flex: 1; background: var(--line); content: ""; }
-    .google-button { display: flex; width: 100%; min-height: 45px; align-items: center; justify-content: center; gap: 10px; border: 1px solid var(--line); color: var(--ink); background: var(--white); cursor: pointer; font-size: 12px; }
-    .google-g { color: #4285f4; font-size: 17px; font-weight: 700; }
+    .google-button { display: flex; width: 100%; min-height: 40px; justify-content: center; }
     .auth-notice { margin-top: 14px; padding: 10px; color: var(--muted); background: var(--panel); font-size: 10px; line-height: 1.55; }
     .message { min-height: 17px; margin: 10px 0 0; color: #a54132; font-size: 11px; line-height: 1.5; }
     .message.success { color: var(--olive-dark); }
@@ -505,7 +504,7 @@
       </form>
       <p class="message" id="authMessage" role="status" aria-live="polite"></p>
       <div class="divider">or continue with</div>
-      <button class="google-button" id="googleButton" type="button"><span class="google-g">G</span> Continue with Google</button>
+      <div class="google-button" id="googleButton"></div>
       <p class="modal-switch"><span id="switchPrompt">New to Omek?</span> <button class="link-button" id="switchMode" type="button">Create an account</button></p>
       <div class="auth-notice">Accounts on this demo are saved only in this browser. Google sign-in needs your OAuth client ID in the page script; run this site on localhost or your own HTTPS domain, not file://. For a live store, verify Google credentials on a server.</div>
     </section>
@@ -537,7 +536,7 @@
     (() => {
       "use strict";
       const PHONE = "923332357763";
-      const GOOGLE_CLIENT_ID = "533997798942-gkpmps10cneb3fkbtfteo4ijiq4goge8.apps.googleusercontent.com"; // Paste your Google OAuth Web client ID here.
+      const GOOGLE_CLIENT_ID = "533997798942-iad9hihvt28tb08tb2gudngogjfgkpi3.apps.googleusercontent.com"; // Paste your Google OAuth Web client ID here.
       const products = {
         baggy: {
           name: "Baggy Jeans",
@@ -581,6 +580,7 @@
       let pendingCheckout = false;
       let toastTimer;
       let googleScriptPromise;
+      let googleButtonRendered = false;
       let detailQuantity = 1;
       let detailVariantId = null;
 
@@ -929,6 +929,7 @@
         pendingCheckout = false;
         setAuthMode("signin");
         openOverlay(authOverlay);
+        setupGoogleButton();
       }
 
       function continueCheckout() {
@@ -990,6 +991,29 @@
           });
         }
         return googleScriptPromise;
+      }
+
+      async function setupGoogleButton() {
+        if (!GOOGLE_CLIENT_ID || googleButtonRendered) return;
+        try {
+          await loadGoogleIdentityServices();
+          const button = $("#googleButton");
+          window.google.accounts.id.initialize({
+            client_id: GOOGLE_CLIENT_ID,
+            callback: handleGoogleCredential
+          });
+          window.google.accounts.id.renderButton(button, {
+            type: "standard",
+            theme: "outline",
+            size: "large",
+            text: "continue_with",
+            shape: "rectangular",
+            width: Math.min(400, Math.floor(button.clientWidth))
+          });
+          googleButtonRendered = true;
+        } catch (error) {
+          authMessage.textContent = error.message || "Google sign-in could not be started.";
+        }
       }
 
       function decodeGoogleCredential(credential) {
@@ -1097,23 +1121,6 @@
         } finally {
           submit.disabled = false;
         }
-      });
-
-      $("#googleButton").addEventListener("click", () => {
-        if (!GOOGLE_CLIENT_ID) {
-          authMessage.textContent = "Google sign-in is not connected yet. Add your Google OAuth client ID in the page script to enable it.";
-          return;
-        }
-        authMessage.textContent = "";
-        loadGoogleIdentityServices().then(() => {
-          window.google.accounts.id.initialize({
-            client_id: GOOGLE_CLIENT_ID,
-            callback: handleGoogleCredential
-          });
-          window.google.accounts.id.prompt();
-        }).catch(error => {
-          authMessage.textContent = error.message || "Google sign-in could not be started.";
-        });
       });
 
       document.querySelectorAll("[data-add]").forEach((button) => {
